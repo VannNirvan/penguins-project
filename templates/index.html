@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PenguinAI — Species Classifier</title>
+    <meta name="description" content="Prediksi spesies penguin (Adelie, Chinstrap, Gentoo) menggunakan AI berdasarkan data morfologi biologis penguin Antartika.">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+
+    <style>
+        /* ============================
+           DESIGN TOKENS
+        ==============================*/
+        :root {
+            --cyan: #00e5ff;
+            --cyan-dim: #00b8cc;
+            --purple: #7c3aed;
+            --purple-light: #a855f7;
+            --teal: #0d9488;
+            --navy: #020c1b;
+            --navy-mid: #0a1628;
+            --navy-surface: #0f2240;
+            --white: #f0f9ff;
+            --slate: #94a3b8;
+            --border: rgba(0, 229, 255, 0.15);
+            --glow-cyan: 0 0 40px rgba(0, 229, 255, 0.3);
+            --glow-purple: 0 0 40px rgba(124, 58, 237, 0.3);
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: var(--navy);
+            color: var(--white);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ============================
+           BACKGROUND & ATMOSPHERE
+        ==============================*/
+        .bg-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background:
+                radial-gradient(ellipse 80% 50% at 20% 0%, rgba(0, 229, 255, 0.08) 0%, transparent 60%),
+                radial-gradient(ellipse 60% 60% at 80% 100%, rgba(124, 58, 237, 0.1) 0%, transparent 60%),
+                linear-gradient(180deg, #020c1b 0%, #060f1f 50%, #020c1b 100%);
+        }
+
+        /* Stars */
+        .stars {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+        .star {
+            position: absolute;
+            border-radius: 50%;
+            background: #ffffff;
+            animation: twinkle var(--d, 3s) var(--delay, 0s) infinite alternate;
+        }
+        @keyframes twinkle {
+            from { opacity: 0.1; transform: scale(1); }
+            to   { opacity: 0.7; transform: scale(1.3); }
+        }
+
+        /* Aurora top bar */
+        .aurora {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--purple), var(--cyan), var(--teal), var(--cyan), var(--purple));
+            background-size: 400% 100%;
+            animation: aurora-slide 6s linear infinite;
+            z-index: 100;
+        }
+        @keyframes aurora-slide {
+            0%   { background-position: 0% 0%; }
+            100% { background-position: 400% 0%; }
+        }
+
+        /* ============================
+           LAYOUT
+        ==============================*/
+        .wrapper {
+            position: relative;
+            z-index: 10;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 24px 60px;
+        }
+
+        /* ============================
+           GLASSMORPHISM CARD
+        ==============================*/
+        .glass {
+            background: rgba(15, 34, 64, 0.6);
+            backdrop-filter: blur(24px) saturate(180%);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        .glass:hover {
+            border-color: rgba(0, 229, 255, 0.35);
+            box-shadow: var(--glow-cyan);
+        }
+
+        /* ============================
+           NAVBAR
+        ==============================*/
+        .navbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 0 0;
+            margin-bottom: 10px;
+        }
+        .nav-logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            font-size: 1.15rem;
+            color: var(--cyan);
+            text-decoration: none;
+            letter-spacing: 0.05em;
+        }
+        .nav-logo .penguin-icon {
+            font-size: 1.6rem;
+            filter: drop-shadow(0 0 8px var(--cyan));
+        }
+        .nav-badge {
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 0.2em;
+            padding: 4px 12px;
+            border-radius: 100px;
+            border: 1px solid var(--border);
+            color: var(--cyan);
+            background: rgba(0, 229, 255, 0.08);
+            animation: pulse-badge 2s ease-in-out infinite;
+        }
+        @keyframes pulse-badge {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(0, 229, 255, 0.3); }
+            50%       { box-shadow: 0 0 0 6px rgba(0, 229, 255, 0); }
+        }
+
+        /* ============================
+           HERO SECTION
+        ==============================*/
+        .hero {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: center;
+            gap: 20px;
+            padding: 50px 0 40px;
+        }
+        .hero-text .eyebrow {
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.4em;
+            color: var(--cyan);
+            text-transform: uppercase;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .hero-text .eyebrow::before {
+            content: '';
+            display: block;
+            width: 28px;
+            height: 2px;
+            background: var(--cyan);
+        }
+        .hero-text h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(2.5rem, 6vw, 4.5rem);
+            font-weight: 900;
+            line-height: 1.05;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #ffffff 30%, var(--cyan) 70%, var(--purple-light) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 20px;
+        }
+        .hero-text p {
+            color: var(--slate);
+            font-size: 1rem;
+            line-height: 1.7;
+            max-width: 480px;
+        }
+        .hero-img-wrap {
+            position: relative;
+            width: 260px;
+            height: 260px;
+            flex-shrink: 0;
+        }
+        .hero-img-wrap img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            filter: drop-shadow(0 0 30px rgba(0, 229, 255, 0.4));
+            animation: float 5s ease-in-out infinite;
+        }
+        .hero-img-wrap .ring {
+            position: absolute;
+            inset: -20px;
+            border: 2px solid rgba(0, 229, 255, 0.15);
+            border-radius: 50%;
+            animation: spin-ring 20s linear infinite;
+        }
+        .hero-img-wrap .ring::after {
+            content: '';
+            position: absolute;
+            top: -4px; left: 50%;
+            width: 8px; height: 8px;
+            background: var(--cyan);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--cyan);
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50%       { transform: translateY(-14px); }
+        }
+        @keyframes spin-ring {
+            from { transform: rotate(0deg); }
+            to   { transform: rotate(360deg); }
+        }
+
+        /* ============================
+           SPECIES CARDS (Info section)
+        ==============================*/
+        .species-section {
+            margin-bottom: 40px;
+        }
+        .section-label {
+            font-size: 0.65rem;
+            font-weight: 800;
+            letter-spacing: 0.35em;
+            color: var(--slate);
+            text-transform: uppercase;
+            margin-bottom: 16px;
+        }
+        .species-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+        .species-card {
+            padding: 20px;
+            border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.06);
+            background: rgba(10, 22, 40, 0.7);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            cursor: default;
+            transition: transform 0.3s, border-color 0.3s, box-shadow 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+        .species-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: var(--card-glow);
+            opacity: 0;
+            transition: opacity 0.4s;
+        }
+        .species-card:hover {
+            transform: translateY(-6px);
+            border-color: var(--card-color);
+            box-shadow: 0 0 30px var(--card-shadow);
+        }
+        .species-card:hover::before { opacity: 1; }
+
+        /* Species-specific colors */
+        .card-adelie  { --card-color: #f97316; --card-shadow: rgba(249,115,22,0.25); --card-glow: linear-gradient(160deg, rgba(249,115,22,0.06) 0%, transparent 60%); }
+        .card-chinstrap { --card-color: #3b82f6; --card-shadow: rgba(59,130,246,0.25); --card-glow: linear-gradient(160deg, rgba(59,130,246,0.06) 0%, transparent 60%); }
+        .card-gentoo  { --card-color: #22c55e; --card-shadow: rgba(34,197,94,0.25); --card-glow: linear-gradient(160deg, rgba(34,197,94,0.06) 0%, transparent 60%); }
+
+        .species-emoji {
+            font-size: 2.8rem;
+            line-height: 1;
+            filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5));
+        }
+        .species-name {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            color: var(--card-color);
+        }
+        .species-desc {
+            font-size: 0.7rem;
+            color: var(--slate);
+            text-align: center;
+            line-height: 1.6;
+        }
+        .species-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--card-color);
+            box-shadow: 0 0 8px var(--card-color);
+            margin-top: auto;
+        }
+
+        /* ============================
+           MAIN GRID
+        ==============================*/
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            align-items: start;
+        }
+
+        /* ============================
+           FORM CARD
+        ==============================*/
+        .form-card {
+            padding: 36px;
+        }
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 28px;
+        }
+        .card-icon {
+            width: 44px; height: 44px;
+            border-radius: 12px;
+            background: rgba(0, 229, 255, 0.12);
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--cyan);
+            font-size: 1.1rem;
+        }
+        .card-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            color: var(--white);
+        }
+        .card-subtitle {
+            font-size: 0.65rem;
+            color: var(--slate);
+            letter-spacing: 0.05em;
+            margin-top: 2px;
+        }
+
+        /* Input Fields */
+        .form-group {
+            margin-bottom: 18px;
+        }
+        .form-label {
+            display: block;
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 0.2em;
+            color: var(--slate);
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            transition: color 0.2s;
+        }
+        .form-group:focus-within .form-label { color: var(--cyan); }
+
+        .input-wrap {
+            position: relative;
+        }
+        .input-icon {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--slate);
+            font-size: 0.85rem;
+            transition: color 0.2s;
+            pointer-events: none;
+        }
+        .form-group:focus-within .input-icon { color: var(--cyan); }
+
+        .neo-input {
+            width: 100%;
+            padding: 14px 16px 14px 42px;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 14px;
+            color: var(--white);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.95rem;
+            transition: border-color 0.3s, box-shadow 0.3s, background 0.3s;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+        .neo-input:focus {
+            outline: none;
+            border-color: var(--cyan);
+            box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.12), 0 0 20px rgba(0, 229, 255, 0.15);
+            background: rgba(0, 229, 255, 0.04);
+        }
+        .neo-input::placeholder { color: rgba(148, 163, 184, 0.4); }
+
+        .input-hint {
+            font-size: 0.62rem;
+            color: rgba(148, 163, 184, 0.5);
+            margin-top: 5px;
+            padding-left: 4px;
+        }
+
+        /* Two-column grid inside form */
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        /* Submit Button */
+        .btn-predict {
+            width: 100%;
+            margin-top: 24px;
+            padding: 16px 24px;
+            border: none;
+            border-radius: 16px;
+            background: linear-gradient(135deg, var(--purple) 0%, #4f46e5 50%, var(--cyan-dim) 100%);
+            color: #fff;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 0.15em;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.2s, box-shadow 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .btn-predict::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.3) 50%, transparent 100%);
+            transform: translateX(-100%);
+            transition: transform 0.6s;
+        }
+        .btn-predict:hover::before { transform: translateX(100%); }
+        .btn-predict:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(124, 58, 237, 0.5), 0 0 60px rgba(0, 229, 255, 0.2);
+        }
+        .btn-predict:active { transform: translateY(0) scale(0.98); }
+
+        .btn-penguin {
+            font-size: 1.2rem;
+            animation: wobble 2s ease-in-out infinite;
+        }
+        @keyframes wobble {
+            0%, 100% { transform: rotate(-5deg); }
+            50%       { transform: rotate(5deg); }
+        }
+
+        /* ============================
+           RESULT CARD
+        ==============================*/
+        .result-card {
+            padding: 36px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        /* Result: has result */
+        .result-display {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px 0;
+        }
+        .result-species-icon {
+            font-size: 5rem;
+            line-height: 1;
+            margin-bottom: 12px;
+            animation: pop-in 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 0 20px rgba(0, 229, 255, 0.5));
+        }
+        @keyframes pop-in {
+            from { transform: scale(0) rotate(-20deg); opacity: 0; }
+            to   { transform: scale(1) rotate(0); opacity: 1; }
+        }
+        .result-label {
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 0.4em;
+            color: var(--cyan);
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+        .result-species-name {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(1.8rem, 4vw, 2.8rem);
+            font-weight: 900;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+            background: linear-gradient(135deg, #fff 40%, var(--cyan) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: glitch 4s linear infinite;
+        }
+        @keyframes glitch {
+            0%, 95%, 100%  { text-shadow: none; clip-path: none; }
+            96% { text-shadow: 3px 0 var(--cyan); }
+            97% { text-shadow: -3px 0 var(--purple-light); }
+            98% { text-shadow: 3px 0 var(--cyan); }
+            99% { text-shadow: none; }
+        }
+        .result-confidence-bar {
+            width: 100%;
+            margin-top: 20px;
+        }
+        .confidence-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.6rem;
+            color: var(--slate);
+            letter-spacing: 0.15em;
+            margin-bottom: 6px;
+        }
+        .bar-track {
+            height: 4px;
+            background: rgba(255,255,255,0.06);
+            border-radius: 100px;
+            overflow: hidden;
+        }
+        .bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--purple), var(--cyan));
+            border-radius: 100px;
+            animation: fill-bar 1.5s ease-out forwards;
+            width: 0;
+        }
+        @keyframes fill-bar {
+            to { width: 100%; }
+        }
+        .result-note {
+            font-size: 0.68rem;
+            color: var(--slate);
+            line-height: 1.6;
+            text-align: center;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            padding-top: 16px;
+        }
+        .result-species-icon-species {
+            font-size: 1rem;
+            margin-right: 4px;
+        }
+
+        /* Species color for result */
+        .species-adelie    .result-species-name { background: linear-gradient(135deg, #fff 40%, #f97316 100%); -webkit-background-clip: text; background-clip: text; }
+        .species-chinstrap .result-species-name { background: linear-gradient(135deg, #fff 40%, #3b82f6 100%); -webkit-background-clip: text; background-clip: text; }
+        .species-gentoo    .result-species-name { background: linear-gradient(135deg, #fff 40%, #22c55e 100%); -webkit-background-clip: text; background-clip: text; }
+
+        /* Result: standby */
+        .standby-display {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px 0;
+        }
+        .standby-penguin-wrap {
+            position: relative;
+            width: 120px;
+            height: 120px;
+            margin: 0 auto 20px;
+        }
+        .standby-penguin {
+            font-size: 4.5rem;
+            line-height: 1;
+            animation: head-wobble 3s ease-in-out infinite;
+            display: block;
+        }
+        @keyframes head-wobble {
+            0%, 100% { transform: rotate(-3deg); }
+            50%       { transform: rotate(3deg); }
+        }
+        .standby-ring {
+            position: absolute;
+            inset: -12px;
+            border: 1px dashed rgba(0, 229, 255, 0.3);
+            border-radius: 50%;
+            animation: spin-ring 15s linear infinite;
+        }
+        .standby-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--slate);
+            letter-spacing: 0.1em;
+            margin-bottom: 8px;
+        }
+        .standby-desc {
+            font-size: 0.72rem;
+            color: rgba(148, 163, 184, 0.5);
+            line-height: 1.6;
+            max-width: 220px;
+            margin: 0 auto;
+        }
+
+        /* Scanning dots animation */
+        .scan-dots {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            justify-content: center;
+            margin-top: 20px;
+        }
+        .scan-dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: var(--cyan);
+            opacity: 0.3;
+            animation: blink 1.4s ease-in-out infinite;
+        }
+        .scan-dot:nth-child(2) { animation-delay: 0.2s; }
+        .scan-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes blink {
+            0%, 100% { opacity: 0.2; transform: scale(1); }
+            50%       { opacity: 1;   transform: scale(1.3); }
+        }
+
+        /* ============================
+           INFO STATS STRIP
+        ==============================*/
+        .stats-strip {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-top: 24px;
+        }
+        .stat-item {
+            padding: 16px;
+            border-radius: 16px;
+            background: rgba(10, 22, 40, 0.7);
+            border: 1px solid rgba(255,255,255,0.06);
+            text-align: center;
+            transition: border-color 0.3s, transform 0.3s;
+        }
+        .stat-item:hover {
+            border-color: var(--border);
+            transform: translateY(-3px);
+        }
+        .stat-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.3rem;
+            font-weight: 900;
+            color: var(--cyan);
+            line-height: 1;
+            margin-bottom: 6px;
+        }
+        .stat-label {
+            font-size: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 0.15em;
+            color: var(--slate);
+            text-transform: uppercase;
+        }
+
+        /* ============================
+           TEAM CARD
+        ==============================*/
+        .team-card {
+            padding: 28px 32px;
+            margin-top: 24px;
+        }
+        .team-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .team-title {
+            font-size: 0.6rem;
+            font-weight: 800;
+            letter-spacing: 0.35em;
+            color: var(--slate);
+            text-transform: uppercase;
+        }
+        .team-divider {
+            flex: 1;
+            height: 1px;
+            background: rgba(255,255,255,0.06);
+        }
+        .team-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        .team-member {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 12px;
+            background: rgba(0, 229, 255, 0.04);
+            border: 1px solid rgba(0, 229, 255, 0.08);
+            transition: background 0.2s, border-color 0.2s;
+            cursor: default;
+        }
+        .team-member:hover {
+            background: rgba(0, 229, 255, 0.08);
+            border-color: rgba(0, 229, 255, 0.2);
+        }
+        .team-num {
+            width: 28px; height: 28px;
+            border-radius: 8px;
+            background: rgba(0, 229, 255, 0.12);
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.62rem;
+            font-weight: 700;
+            color: var(--cyan);
+            flex-shrink: 0;
+        }
+        .team-name {
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--white);
+        }
+
+        /* ============================
+           MUSIC BUTTON
+        ==============================*/
+        .music-btn {
+            position: fixed;
+            top: 20px; right: 20px;
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 16px;
+            border-radius: 100px;
+            background: rgba(10, 22, 40, 0.8);
+            border: 1px solid var(--border);
+            backdrop-filter: blur(16px);
+            color: var(--cyan);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            cursor: pointer;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        .music-btn:hover {
+            border-color: var(--cyan);
+            box-shadow: 0 0 20px rgba(0, 229, 255, 0.2);
+        }
+        .music-bar {
+            width: 2px;
+            background: var(--cyan);
+            border-radius: 2px;
+            display: inline-block;
+            animation: music-wave 0.8s ease-in-out infinite alternate;
+        }
+        .music-bar:nth-child(1) { animation-delay: 0s;    height: 8px; }
+        .music-bar:nth-child(2) { animation-delay: 0.15s; height: 14px; }
+        .music-bar:nth-child(3) { animation-delay: 0.3s;  height: 6px; }
+        .music-bar:nth-child(4) { animation-delay: 0.1s;  height: 12px; }
+        @keyframes music-wave {
+            from { transform: scaleY(0.3); }
+            to   { transform: scaleY(1.2); }
+        }
+        .bars-wrap { display: flex; align-items: flex-end; gap: 2px; height: 16px; }
+        .bars-wrap.hidden { display: none; }
+
+        /* ============================
+           FOOTER
+        ==============================*/
+        footer {
+            margin-top: 48px;
+            text-align: center;
+            font-size: 0.6rem;
+            letter-spacing: 0.3em;
+            color: rgba(148, 163, 184, 0.3);
+            text-transform: uppercase;
+            padding-bottom: 16px;
+        }
+
+        /* ============================
+           RESPONSIVE
+        ==============================*/
+        @media (max-width: 900px) {
+            .hero { grid-template-columns: 1fr; }
+            .hero-img-wrap { display: none; }
+            .main-grid { grid-template-columns: 1fr; }
+            .species-grid { grid-template-columns: repeat(3, 1fr); }
+        }
+        @media (max-width: 600px) {
+            .species-grid { grid-template-columns: 1fr; }
+            .stats-strip  { grid-template-columns: repeat(2, 1fr); }
+            .team-grid    { grid-template-columns: 1fr; }
+            .form-grid    { grid-template-columns: 1fr; }
+        }
+
+        /* ============================
+           UTILITY
+        ==============================*/
+        .hidden { display: none !important; }
+
+    </style>
+</head>
+<body>
+
+    <!-- Top aurora bar -->
+    <div class="aurora"></div>
+
+    <!-- Starfield -->
+    <div class="stars" id="stars"></div>
+
+    <!-- Background gradient blobs -->
+    <div class="bg-layer"></div>
+
+    <!-- Music toggle -->
+    <button class="music-btn" onclick="toggleMusic()" id="musicBtn" aria-label="Toggle background music">
+        <div class="bars-wrap hidden" id="bars">
+            <div class="music-bar"></div>
+            <div class="music-bar"></div>
+            <div class="music-bar"></div>
+            <div class="music-bar"></div>
+        </div>
+        <i class="fa-solid fa-music" id="musicIcon"></i>
+        <span id="musicLabel">Ambient</span>
+    </button>
+    <audio id="bgMusic" loop>
+        <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-10.mp3" type="audio/mpeg">
+    </audio>
+
+    <div class="wrapper">
+
+        <!-- Navbar -->
+        <nav class="navbar">
+            <a href="/" class="nav-logo">
+                <span class="penguin-icon">🐧</span>
+                PenguinAI
+            </a>
+            <div class="nav-badge">● LIVE — Kelompok 1</div>
+        </nav>
+
+        <!-- Hero -->
+        <section class="hero">
+            <div class="hero-text">
+                <div class="eyebrow">Antarctica Species Intelligence</div>
+                <h1>Penguin<br>Species<br>Classifier</h1>
+                <p>Masukkan data morfologi penguin — panjang paruh, kedalaman paruh, panjang sirip, dan berat badan — untuk mengidentifikasi spesies secara akurat dengan model Machine Learning.</p>
+            </div>
+            <div class="hero-img-wrap">
+                <div class="ring"></div>
+                <img src="/static/images/penguin_hero.png" alt="AI Penguin Classifier Hero">
+            </div>
+        </section>
+
+        <!-- Species Info Cards -->
+        <section class="species-section">
+            <p class="section-label">Target Spesies Penguin</p>
+            <div class="species-grid">
+                <div class="species-card card-adelie">
+                    <div class="species-emoji">🐧</div>
+                    <div class="species-name">Adelie</div>
+                    <div class="species-desc">Paruh pendek, bertubuh kecil. Paling umum di Antartika. Cincin putih khas di mata.</div>
+                    <div class="species-dot"></div>
+                </div>
+                <div class="species-card card-chinstrap">
+                    <div class="species-emoji">🐧</div>
+                    <div class="species-name">Chinstrap</div>
+                    <div class="species-desc">Tanda hitam tipis seperti tali di bawah dagu. Agresif dan vokal.</div>
+                    <div class="species-dot"></div>
+                </div>
+                <div class="species-card card-gentoo">
+                    <div class="species-emoji">🐧</div>
+                    <div class="species-name">Gentoo</div>
+                    <div class="species-desc">Terbesar di antara ketiganya. Paruh dan kaki oranye cerah. Perenang tercepat.</div>
+                    <div class="species-dot"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Stats Strip -->
+        <div class="stats-strip">
+            <div class="stat-item">
+                <div class="stat-value">3</div>
+                <div class="stat-label">Spesies Target</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">344</div>
+                <div class="stat-label">Training Samples</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">4</div>
+                <div class="stat-label">Fitur Input</div>
+            </div>
+        </div>
+
+        <!-- Main Grid: Form + Result -->
+        <div class="main-grid" style="margin-top: 28px;">
+
+            <!-- Form Card -->
+            <div class="glass form-card">
+                <div class="card-header">
+                    <div class="card-icon"><i class="fa-solid fa-ruler-combined"></i></div>
+                    <div>
+                        <div class="card-title">Data Morfologi</div>
+                        <div class="card-subtitle">Masukkan pengukuran penguin</div>
+                    </div>
+                </div>
+
+                <form action="/predict" method="POST" id="predictForm">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label" for="bill_length">Bill Length</label>
+                            <div class="input-wrap">
+                                <i class="fa-solid fa-arrows-left-right input-icon"></i>
+                                <input type="number" step="0.1" min="30" max="60" id="bill_length" name="bill_length_mm" required
+                                    class="neo-input" placeholder="e.g. 45.2">
+                            </div>
+                            <div class="input-hint">Panjang paruh (mm) · 32–60 mm</div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="bill_depth">Bill Depth</label>
+                            <div class="input-wrap">
+                                <i class="fa-solid fa-arrows-up-down input-icon"></i>
+                                <input type="number" step="0.1" min="13" max="22" id="bill_depth" name="bill_depth_mm" required
+                                    class="neo-input" placeholder="e.g. 18.5">
+                            </div>
+                            <div class="input-hint">Kedalaman paruh (mm) · 13–22 mm</div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="flipper_len">Flipper Length</label>
+                            <div class="input-wrap">
+                                <i class="fa-solid fa-fish-fins input-icon"></i>
+                                <input type="number" step="0.1" min="170" max="240" id="flipper_len" name="flipper_length_mm" required
+                                    class="neo-input" placeholder="e.g. 195.0">
+                            </div>
+                            <div class="input-hint">Panjang sirip (mm) · 170–240 mm</div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="body_mass">Body Mass</label>
+                            <div class="input-wrap">
+                                <i class="fa-solid fa-weight-scale input-icon"></i>
+                                <input type="number" step="1" min="2700" max="6300" id="body_mass" name="body_mass_g" required
+                                    class="neo-input" placeholder="e.g. 4200">
+                            </div>
+                            <div class="input-hint">Berat badan (gram) · 2700–6300 g</div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-predict" id="submitBtn">
+                        <span class="btn-penguin">🐧</span>
+                        Identify Species
+                    </button>
+                </form>
+            </div>
+
+            <!-- Result Card -->
+            <div class="glass result-card">
+                <div class="card-header">
+                    <div class="card-icon"><i class="fa-solid fa-microscope"></i></div>
+                    <div>
+                        <div class="card-title">Analysis Result</div>
+                        <div class="card-subtitle">Output identifikasi AI</div>
+                    </div>
+                </div>
+
+                {% if hasil %}
+                <!-- Has Result -->
+                {% set species_lower = hasil | lower %}
+                <div class="result-display species-{{ species_lower }}">
+                    <div class="result-species-icon">
+                        {% if 'adelie' in species_lower %}🐧
+                        {% elif 'chinstrap' in species_lower %}🐧
+                        {% elif 'gentoo' in species_lower %}🐧
+                        {% else %}🐧{% endif %}
+                    </div>
+                    <div class="result-label">Species Detected</div>
+                    <div class="result-species-name">{{ hasil }}</div>
+
+                    <div class="result-confidence-bar">
+                        <div class="confidence-label">
+                            <span>Confidence Score</span>
+                            <span style="color: var(--cyan);">High ✓</span>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill"></div>
+                        </div>
+                    </div>
+
+                    <div class="result-note">
+                        🔬 Identifikasi berhasil berdasarkan analisis data morfologi menggunakan algoritma <strong>Machine Learning</strong>. Spesies penguin
+                        <strong>{{ hasil }}</strong> terdeteksi dari parameter yang dimasukkan.
+                    </div>
+                </div>
+                {% else %}
+                <!-- Standby -->
+                <div class="standby-display">
+                    <div class="standby-penguin-wrap">
+                        <div class="standby-ring"></div>
+                        <span class="standby-penguin">🐧</span>
+                    </div>
+                    <div class="standby-title">System Standby</div>
+                    <div class="standby-desc">Masukkan data morfologi penguin di sebelah kiri untuk mendapatkan prediksi spesies.</div>
+                    <div class="scan-dots">
+                        <div class="scan-dot"></div>
+                        <div class="scan-dot"></div>
+                        <div class="scan-dot"></div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Three penguins image -->
+                <div style="border-top: 1px solid rgba(255,255,255,0.05); padding-top: 20px; text-align: center;">
+                    <img src="/static/images/three_penguins.png" alt="Adelie, Chinstrap, Gentoo penguins"
+                        style="max-height: 110px; object-fit: contain; filter: drop-shadow(0 0 16px rgba(0,229,255,0.2)); opacity: 0.85;">
+                    <div style="font-size: 0.58rem; color: rgba(148,163,184,0.4); letter-spacing: 0.2em; margin-top: 8px; text-transform: uppercase;">
+                        Adelie · Chinstrap · Gentoo
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Team Card -->
+        <div class="glass team-card">
+            <div class="team-header">
+                <span class="team-title">Project Operators</span>
+                <div class="team-divider"></div>
+                <span style="font-size:0.6rem; color: var(--cyan); letter-spacing:0.2em; font-weight:700;">Kelompok 1</span>
+            </div>
+            <div class="team-grid">
+                <div class="team-member">
+                    <div class="team-num">01</div>
+                    <div class="team-name">Nirvan Respati</div>
+                </div>
+                <div class="team-member">
+                    <div class="team-num">02</div>
+                    <div class="team-name">Iqbal Tawaqqal</div>
+                </div>
+                <div class="team-member">
+                    <div class="team-num">03</div>
+                    <div class="team-name">Dafa Afrizal</div>
+                </div>
+                <div class="team-member">
+                    <div class="team-num">04</div>
+                    <div class="team-name">Pandu Putra</div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            &copy; 2025 PenguinAI — Species Classification Engine | Kelompok 1
+            <span style="margin-left: 6px;">🐧</span>
+        </footer>
+
+    </div>
+
+    <script>
+        /* ============================
+           Starfield Generator
+        ==============================*/
+        (function generateStars() {
+            const container = document.getElementById('stars');
+            for (let i = 0; i < 120; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                const size = Math.random() * 2.5 + 0.5;
+                star.style.cssText = `
+                    width: ${size}px; height: ${size}px;
+                    top: ${Math.random() * 100}%;
+                    left: ${Math.random() * 100}%;
+                    --d: ${(Math.random() * 3 + 2).toFixed(1)}s;
+                    --delay: ${(Math.random() * 3).toFixed(1)}s;
+                `;
+                container.appendChild(star);
+            }
+        })();
+
+        /* ============================
+           Music Toggle
+        ==============================*/
+        const music   = document.getElementById('bgMusic');
+        const bars    = document.getElementById('bars');
+        const icon    = document.getElementById('musicIcon');
+        const label   = document.getElementById('musicLabel');
+
+        function toggleMusic() {
+            if (music.paused) {
+                music.play();
+                bars.classList.remove('hidden');
+                icon.style.display = 'none';
+                label.textContent = 'Playing';
+            } else {
+                music.pause();
+                bars.classList.add('hidden');
+                icon.style.display = '';
+                label.textContent = 'Ambient';
+            }
+        }
+
+        /* ============================
+           Form: loading animation
+        ==============================*/
+        document.getElementById('predictForm').addEventListener('submit', function() {
+            const btn = document.getElementById('submitBtn');
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="font-size:1rem;"></i>&nbsp; Analyzing...';
+            btn.style.opacity = '0.8';
+            btn.disabled = true;
+        });
+    </script>
+</body>
+</html>
